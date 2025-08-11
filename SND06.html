@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>School Notice Board</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    body { background-color: #f0f4f8; font-family: 'Roboto', sans-serif; color: #333; }
+    header { background-color: #004080; color: white; padding: 2rem 1rem; border-radius: 0 0 15px 15px; text-align: center; }
+    header img { height: 100px; margin-bottom: 0.5rem; }
+    h1 { font-weight: 700; margin-bottom: 0.25rem; }
+    .lead { font-weight: 400; opacity: 0.85; }
+    .notice-card { border-radius: 12px; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+    .notice-card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15); }
+    .badge-new { background-color: #ff4d4d; font-weight: 600; }
+    .card-title { color: #004080; font-weight: 700; }
+    .card-text { font-size: 0.95rem; line-height: 1.4; }
+    .btn-primary { background-color: #0066cc; border: none; }
+    .btn-primary:hover { background-color: #004d99; }
+  </style>
+</head>
+<body>
+
+<header>
+  <img src="gsisc.png" alt="GSISC" />
+  <h1>School Notice Board – GSISC</h1>
+  <p class="lead">Stay updated with the latest school announcements</p>
+</header>
+
+<div class="container my-4">
+  <input
+    type="text"
+    id="searchInput"
+    class="form-control mb-4"
+    placeholder="Search notices..."
+    aria-label="Search notices"
+  />
+  <div class="row" id="notice-board">
+    <p class="text-center text-muted">Loading notices...</p>
+  </div>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbzDqMO0jsQY2QG2iQsGi5gB1tYpV3DtEHbuGbpfyybLYnS6IilBrWGTCu0g87fI-7Ag/exec";
+
+  const container = document.getElementById("notice-board");
+  const searchInput = document.getElementById("searchInput");
+  let allNotices = [];
+
+  function renderNotices(notices) {
+    container.innerHTML = "";
+    const today = new Date();
+    if (notices.length === 0) {
+      container.innerHTML = "<p class='text-center text-muted'>No notices found.</p>";
+      return;
+    }
+
+    notices.forEach(notice => {
+      const postDate = new Date(notice.Timestamp);
+      const isNew = (today - postDate) / (1000 * 60 * 60 * 24) <= 7;
+      const options = { year: 'numeric', month: 'long', day: 'numeric' };
+      const formattedDate = postDate.toLocaleDateString(undefined, options);
+
+      // Category badge color mapping (lowercase for comparison)
+      let categoryClass = "secondary";
+      if (notice.Category) {
+        const cat = notice.Category.toLowerCase();
+        if (cat === "exam") categoryClass = "warning";
+        else if (cat === "event") categoryClass = "success";
+        else if (cat === "urgent") categoryClass = "danger";
+      }
+
+      container.innerHTML += `
+        <div class="col-md-4 mb-3">
+          <div class="card notice-card shadow-sm h-100">
+            <div class="card-body">
+              <h5 class="card-title">${notice.Title || "No Title"}</h5>
+              <span class="badge bg-${categoryClass}">${notice.Category || "General"}</span>
+              ${isNew ? '<span class="badge badge-new ms-1">NEW</span>' : ""}
+              <p class="text-muted mb-1"><small>${formattedDate}</small></p>
+              <p class="card-text">${notice.Description || ""}</p>
+              ${notice.Link ? `<a href="${notice.Link}" target="_blank" class="btn btn-primary btn-sm">Read More</a>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  fetch(API_URL)
+    .then(response => response.json())
+    .then(data => {
+      allNotices = data.sort((a, b) => new Date(b.Timestamp) - new Date(a.Timestamp));
+      renderNotices(allNotices);
+    })
+    .catch(error => {
+      container.innerHTML = "<p class='text-danger'>Failed to load notices.</p>";
+      console.error("Error fetching notices:", error);
+    });
+
+  searchInput.addEventListener("input", () => {
+    const term = searchInput.value.toLowerCase();
+    const filtered = allNotices.filter(n =>
+      (n.Title || "").toLowerCase().includes(term) ||
+      (n.Description || "").toLowerCase().includes(term)
+    );
+    renderNotices(filtered);
+  });
+</script>
+
+</body>
+</html>
